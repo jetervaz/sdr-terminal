@@ -99,6 +99,8 @@ class TerminalUI:
         # Min/max dB for display
         self.min_db = -120.0
         self.max_db = -20.0
+        self._auto_range = True  # Auto-detect range from first data
+        self._auto_range_frames = 0
 
         # Rendering
         self._render_lock = threading.Lock()
@@ -374,6 +376,21 @@ class TerminalUI:
                 fft_data = self.app.dsp.fft_data
 
                 if fft_data is not None and len(fft_data) > 0:
+                    # Auto-detect dB range from initial data
+                    if self._auto_range and self._auto_range_frames < 30:
+                        self._auto_range_frames += 1
+                        data_min = float(np.min(fft_data))
+                        data_max = float(np.max(fft_data))
+                        margin = max(5.0, (data_max - data_min) * 0.1)
+                        self.min_db = data_min - margin
+                        self.max_db = data_max + margin
+                        if self._waterfall:
+                            self._waterfall.set_range(self.min_db, self.max_db)
+                        if self._spectrum:
+                            self._spectrum.set_range(self.min_db, self.max_db)
+                        if self._auto_range_frames == 30:
+                            self._auto_range = False
+
                     # Feed waterfall
                     self._waterfall.add_line(fft_data)
 
